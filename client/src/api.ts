@@ -1,4 +1,4 @@
-import type { EmployeeGroup, TaskStatus, WorkTask } from '../types';
+import type { EmployeeGroup, TaskStatus, WorkTask } from './types';
 
 export interface CreateTaskPayload {
   employee_name: string;
