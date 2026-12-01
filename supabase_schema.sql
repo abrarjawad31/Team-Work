@@ -120,10 +120,17 @@ CREATE POLICY "Authenticated users can create tasks"
   WITH CHECK (auth.uid() = created_by);
 
 DROP POLICY IF EXISTS "Authenticated users can update tasks" ON public.tasks;
-CREATE POLICY "Authenticated users can update tasks"
+DROP POLICY IF EXISTS "Appointed employees or creator can update tasks" ON public.tasks;
+CREATE POLICY "Appointed employees or creator can update tasks"
   ON public.tasks FOR UPDATE
   TO authenticated
-  USING (true);
+  USING (
+    auth.uid() = created_by
+    OR EXISTS (
+      SELECT 1 FROM public.task_assignees ta
+      WHERE ta.task_id = tasks.id AND ta.employee_id = auth.uid()
+    )
+  );
 
 DROP POLICY IF EXISTS "Creators can delete tasks" ON public.tasks;
 CREATE POLICY "Creators can delete tasks"
@@ -171,13 +178,15 @@ CREATE POLICY "Appointed employees or creator can add subtasks"
   );
 
 DROP POLICY IF EXISTS "Authenticated users can update subtasks" ON public.subtasks;
-CREATE POLICY "Authenticated users can update subtasks"
+DROP POLICY IF EXISTS "Assigned employee can update own subtasks" ON public.subtasks;
+CREATE POLICY "Assigned employee can update own subtasks"
   ON public.subtasks FOR UPDATE
   TO authenticated
-  USING (true);
+  USING (auth.uid() = assigned_to OR auth.uid() = created_by);
 
 DROP POLICY IF EXISTS "Authenticated users can delete subtasks" ON public.subtasks;
-CREATE POLICY "Authenticated users can delete subtasks"
+DROP POLICY IF EXISTS "Assigned employee can delete own subtasks" ON public.subtasks;
+CREATE POLICY "Assigned employee can delete own subtasks"
   ON public.subtasks FOR DELETE
   TO authenticated
-  USING (true);
+  USING (auth.uid() = assigned_to OR auth.uid() = created_by);

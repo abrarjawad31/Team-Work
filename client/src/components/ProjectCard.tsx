@@ -165,7 +165,7 @@ export function ProjectCard({
           <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
             Appointed Employees
           </span>
-          {unassignedProfiles.length > 0 && (
+          {canAddSubtask && unassignedProfiles.length > 0 && (
             <button
               type="button"
               onClick={() => setShowAddAssignee((prev) => !prev)}
@@ -187,20 +187,22 @@ export function ProjectCard({
                 className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-700"
               >
                 {member.full_name}
-                <button
-                  type="button"
-                  onClick={() => onRemoveAssignee(project.id, member.id)}
-                  title={`Remove ${member.full_name}`}
-                  className="ml-0.5 rounded-full text-slate-400 hover:text-red-600"
-                >
-                  <X className="h-3 w-3" />
-                </button>
+                {canAddSubtask && (
+                  <button
+                    type="button"
+                    onClick={() => onRemoveAssignee(project.id, member.id)}
+                    title={`Remove ${member.full_name}`}
+                    className="ml-0.5 rounded-full text-slate-400 hover:text-red-600"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
               </span>
             ))
           )}
         </div>
 
-        {showAddAssignee && unassignedProfiles.length > 0 && (
+        {canAddSubtask && showAddAssignee && unassignedProfiles.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5 rounded-lg border border-slate-200 bg-slate-50 p-2">
             {unassignedProfiles.map((profile) => (
               <button
@@ -234,6 +236,9 @@ export function ProjectCard({
                 : null;
               const isDone = sub.status === 'done';
               const isStuck = sub.status === 'stuck';
+              const canEditSubtask =
+                sub.assigned_to === currentUserId ||
+                sub.created_by === currentUserId;
 
               return (
                 <li
@@ -241,23 +246,35 @@ export function ProjectCard({
                   className="group flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/50 px-3 py-2 text-xs"
                 >
                   <div className="flex min-w-0 items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onSubtaskStatusChange(
-                          sub.id,
-                          isDone ? 'in_progress' : 'done'
-                        )
-                      }
-                      title={isDone ? 'Reopen subtask' : 'Mark subtask done'}
-                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition ${
-                        isDone
-                          ? 'border-emerald-500 bg-emerald-500 text-white'
-                          : 'border-slate-300 bg-white hover:border-emerald-500'
-                      }`}
-                    >
-                      {isDone && <Check className="h-3 w-3" />}
-                    </button>
+                    {canEditSubtask ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onSubtaskStatusChange(
+                            sub.id,
+                            isDone ? 'in_progress' : 'done'
+                          )
+                        }
+                        title={isDone ? 'Reopen subtask' : 'Mark subtask done'}
+                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition ${
+                          isDone
+                            ? 'border-emerald-500 bg-emerald-500 text-white'
+                            : 'border-slate-300 bg-white hover:border-emerald-500'
+                        }`}
+                      >
+                        {isDone && <Check className="h-3 w-3" />}
+                      </button>
+                    ) : (
+                      <span
+                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                          isDone
+                            ? 'border-emerald-500 bg-emerald-500 text-white'
+                            : 'border-slate-200 bg-slate-100'
+                        }`}
+                      >
+                        {isDone && <Check className="h-3 w-3" />}
+                      </span>
+                    )}
 
                     <div className="min-w-0">
                       <span
@@ -283,7 +300,7 @@ export function ProjectCard({
                         Stuck
                       </span>
                     )}
-                    {!isDone && (
+                    {canEditSubtask && !isDone && (
                       <button
                         type="button"
                         onClick={() =>
@@ -302,14 +319,16 @@ export function ProjectCard({
                         )}
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => onDeleteSubtask(sub.id)}
-                      title="Delete subtask"
-                      className="rounded p-1 text-slate-300 opacity-0 transition group-hover:opacity-100 hover:bg-slate-200/70 hover:text-red-600"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
+                    {canEditSubtask && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteSubtask(sub.id)}
+                        title="Delete subtask"
+                        className="rounded p-1 text-slate-300 opacity-0 transition group-hover:opacity-100 hover:bg-slate-200/70 hover:text-red-600"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    )}
                   </div>
                 </li>
               );
@@ -342,56 +361,58 @@ export function ProjectCard({
         )}
       </div>
 
-      {/* Project-level quick actions */}
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-        {project.status !== 'done' ? (
-          <>
+      {/* Project-level quick actions (only for appointed employees or creator) */}
+      {canAddSubtask && (
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+          {project.status !== 'done' ? (
+            <>
+              <button
+                type="button"
+                onClick={() => onProjectStatusChange(project.id, 'done')}
+                className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Mark Project Done
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onProjectStatusChange(
+                    project.id,
+                    project.status === 'stuck' ? 'in_progress' : 'stuck'
+                  )
+                }
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition ${
+                  project.status === 'stuck'
+                    ? 'border-blue-200 bg-white text-blue-700 hover:bg-blue-50'
+                    : 'border-slate-200 bg-white text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700'
+                }`}
+              >
+                {project.status === 'stuck' ? (
+                  <>
+                    <Play className="h-3 w-3" />
+                    Back to In Progress
+                  </>
+                ) : (
+                  <>
+                    <AlertTriangle className="h-3 w-3" />
+                    Flag Stuck
+                  </>
+                )}
+              </button>
+            </>
+          ) : (
             <button
               type="button"
-              onClick={() => onProjectStatusChange(project.id, 'done')}
-              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100"
+              onClick={() => onProjectStatusChange(project.id, 'in_progress')}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-50"
             >
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              Mark Project Done
+              <Play className="h-3 w-3" />
+              Reopen Project
             </button>
-            <button
-              type="button"
-              onClick={() =>
-                onProjectStatusChange(
-                  project.id,
-                  project.status === 'stuck' ? 'in_progress' : 'stuck'
-                )
-              }
-              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition ${
-                project.status === 'stuck'
-                  ? 'border-blue-200 bg-white text-blue-700 hover:bg-blue-50'
-                  : 'border-slate-200 bg-white text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700'
-              }`}
-            >
-              {project.status === 'stuck' ? (
-                <>
-                  <Play className="h-3 w-3" />
-                  Back to In Progress
-                </>
-              ) : (
-                <>
-                  <AlertTriangle className="h-3 w-3" />
-                  Flag Stuck
-                </>
-              )}
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            onClick={() => onProjectStatusChange(project.id, 'in_progress')}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-50"
-          >
-            <Play className="h-3 w-3" />
-            Reopen Project
-          </button>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </article>
   );
 }

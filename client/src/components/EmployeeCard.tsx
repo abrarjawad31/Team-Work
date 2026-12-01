@@ -185,45 +185,47 @@ export function EmployeeCard({
                             Project: {sub.project_title}
                           </p>
 
-                          <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => handleSubtaskAction(sub.id, 'done')}
-                              className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-50"
-                            >
-                              <Check className="h-3 w-3" />
-                              Mark Done
-                            </button>
+                          {isCurrentUser && (
+                            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleSubtaskAction(sub.id, 'done')}
+                                className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-50"
+                              >
+                                <Check className="h-3 w-3" />
+                                Mark Done
+                              </button>
 
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() =>
-                                handleSubtaskAction(
-                                  sub.id,
-                                  isStuck ? 'in_progress' : 'stuck'
-                                )
-                              }
-                              className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition disabled:opacity-50 ${
-                                isStuck
-                                  ? 'border-blue-200 bg-white text-blue-700 hover:bg-blue-50'
-                                  : 'border-slate-200 bg-white text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700'
-                              }`}
-                            >
-                              {isStuck ? (
-                                <>
-                                  <Play className="h-3 w-3" />
-                                  Resume
-                                </>
-                              ) : (
-                                <>
-                                  <AlertTriangle className="h-3 w-3" />
-                                  Flag Stuck
-                                </>
-                              )}
-                            </button>
-                          </div>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  handleSubtaskAction(
+                                    sub.id,
+                                    isStuck ? 'in_progress' : 'stuck'
+                                  )
+                                }
+                                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition disabled:opacity-50 ${
+                                  isStuck
+                                    ? 'border-blue-200 bg-white text-blue-700 hover:bg-blue-50'
+                                    : 'border-slate-200 bg-white text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700'
+                                }`}
+                              >
+                                {isStuck ? (
+                                  <>
+                                    <Play className="h-3 w-3" />
+                                    Resume
+                                  </>
+                                ) : (
+                                  <>
+                                    <AlertTriangle className="h-3 w-3" />
+                                    Flag Stuck
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          )}
                         </li>
                       );
                     })}
