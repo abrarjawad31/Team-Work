@@ -81,6 +81,13 @@ CREATE TRIGGER subtasks_set_updated_at
   BEFORE UPDATE ON public.subtasks
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
+-- Grant schema & table permissions to Supabase roles
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.profiles TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.tasks TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.task_assignees TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.subtasks TO authenticated;
+
 -- Enable Row Level Security (RLS)
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tasks ENABLE ROW LEVEL SECURITY;
@@ -88,56 +95,67 @@ ALTER TABLE public.task_assignees ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.subtasks ENABLE ROW LEVEL SECURITY;
 
 -- Policies: All authenticated employees can view everyone's work and collaborate
+DROP POLICY IF EXISTS "Authenticated users can view all profiles" ON public.profiles;
 CREATE POLICY "Authenticated users can view all profiles"
   ON public.profiles FOR SELECT
   TO authenticated
   USING (true);
 
+DROP POLICY IF EXISTS "Users can update own profile" ON public.profiles;
 CREATE POLICY "Users can update own profile"
   ON public.profiles FOR UPDATE
   TO authenticated
   USING (auth.uid() = id);
 
+DROP POLICY IF EXISTS "Authenticated users can view all tasks" ON public.tasks;
 CREATE POLICY "Authenticated users can view all tasks"
   ON public.tasks FOR SELECT
   TO authenticated
   USING (true);
 
+DROP POLICY IF EXISTS "Authenticated users can create tasks" ON public.tasks;
 CREATE POLICY "Authenticated users can create tasks"
   ON public.tasks FOR INSERT
   TO authenticated
   WITH CHECK (auth.uid() = created_by);
 
+DROP POLICY IF EXISTS "Authenticated users can update tasks" ON public.tasks;
 CREATE POLICY "Authenticated users can update tasks"
   ON public.tasks FOR UPDATE
   TO authenticated
   USING (true);
 
+DROP POLICY IF EXISTS "Creators can delete tasks" ON public.tasks;
 CREATE POLICY "Creators can delete tasks"
   ON public.tasks FOR DELETE
   TO authenticated
   USING (auth.uid() = created_by);
 
+DROP POLICY IF EXISTS "Authenticated users can view task assignees" ON public.task_assignees;
 CREATE POLICY "Authenticated users can view task assignees"
   ON public.task_assignees FOR SELECT
   TO authenticated
   USING (true);
 
+DROP POLICY IF EXISTS "Authenticated users can assign employees" ON public.task_assignees;
 CREATE POLICY "Authenticated users can assign employees"
   ON public.task_assignees FOR INSERT
   TO authenticated
   WITH CHECK (true);
 
+DROP POLICY IF EXISTS "Authenticated users can remove assignees" ON public.task_assignees;
 CREATE POLICY "Authenticated users can remove assignees"
   ON public.task_assignees FOR DELETE
   TO authenticated
   USING (true);
 
+DROP POLICY IF EXISTS "Authenticated users can view all subtasks" ON public.subtasks;
 CREATE POLICY "Authenticated users can view all subtasks"
   ON public.subtasks FOR SELECT
   TO authenticated
   USING (true);
 
+DROP POLICY IF EXISTS "Appointed employees or creator can add subtasks" ON public.subtasks;
 CREATE POLICY "Appointed employees or creator can add subtasks"
   ON public.subtasks FOR INSERT
   TO authenticated
@@ -152,11 +170,13 @@ CREATE POLICY "Appointed employees or creator can add subtasks"
     )
   );
 
+DROP POLICY IF EXISTS "Authenticated users can update subtasks" ON public.subtasks;
 CREATE POLICY "Authenticated users can update subtasks"
   ON public.subtasks FOR UPDATE
   TO authenticated
   USING (true);
 
+DROP POLICY IF EXISTS "Authenticated users can delete subtasks" ON public.subtasks;
 CREATE POLICY "Authenticated users can delete subtasks"
   ON public.subtasks FOR DELETE
   TO authenticated
