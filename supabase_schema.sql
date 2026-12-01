@@ -1,0 +1,163 @@
+-- Run this SQL in your Supabase project's SQL Editor (Dashboard -> SQL Editor -> New Query)
+
+-- 1. Profiles table (linked 1:1 with Supabase Auth users)
+CREATE TABLE IF NOT EXISTS public.profiles (
+  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  full_name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  department TEXT DEFAULT '',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Automatically create a profile row whenever a new employee registers
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO public.profiles (id, full_name, email, department)
+  VALUES (
+    NEW.id,
+    COALESCE(NULLIF(TRIM(NEW.raw_user_meta_data->>'full_name'), ''), split_part(NEW.email, '@', 1)),
+    NEW.email,
+    COALESCE(TRIM(NEW.raw_user_meta_data->>'department'), '')
+  );
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+-- 2. Tasks (Projects) table
+CREATE TABLE IF NOT EXISTS public.tasks (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title TEXT NOT NULL,
+  description TEXT DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'in_progress' CHECK (status IN ('in_progress', 'stuck', 'done')),
+  created_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  completed_at TIMESTAMPTZ NULL
+);
+
+-- 3. Task Assignees (Many-to-Many: employees appointed to a task/project)
+CREATE TABLE IF NOT EXISTS public.task_assignees (
+  task_id UUID NOT NULL REFERENCES public.tasks(id) ON DELETE CASCADE,
+  employee_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  assigned_at TIMESTAMPTZ DEFAULT NOW(),
+  PRIMARY KEY (task_id, employee_id)
+);
+
+-- 4. Subtasks table (added by appointed employees inside a task)
+CREATE TABLE IF NOT EXISTS public.subtasks (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  task_id UUID NOT NULL REFERENCES public.tasks(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'in_progress' CHECK (status IN ('in_progress', 'stuck', 'done')),
+  assigned_to UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  completed_at TIMESTAMPTZ NULL
+);
+
+-- Keep updated_at fresh automatically
+CREATE OR REPLACE FUNCTION public.set_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS tasks_set_updated_at ON public.tasks;
+CREATE TRIGGER tasks_set_updated_at
+  BEFORE UPDATE ON public.tasks
+  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+DROP TRIGGER IF EXISTS subtasks_set_updated_at ON public.subtasks;
+CREATE TRIGGER subtasks_set_updated_at
+  BEFORE UPDATE ON public.subtasks
+  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+-- Enable Row Level Security (RLS)
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.tasks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.task_assignees ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.subtasks ENABLE ROW LEVEL SECURITY;
+
+-- Policies: All authenticated employees can view everyone's work and collaborate
+CREATE POLICY "Authenticated users can view all profiles"
+  ON public.profiles FOR SELECT
+  TO authenticated
+  USING (true);
+
+CREATE POLICY "Users can update own profile"
+  ON public.profiles FOR UPDATE
+  TO authenticated
+  USING (auth.uid() = id);
+
+CREATE POLICY "Authenticated users can view all tasks"
+  ON public.tasks FOR SELECT
+  TO authenticated
+  USING (true);
+
+CREATE POLICY "Authenticated users can create tasks"
+  ON public.tasks FOR INSERT
+  TO authenticated
+  WITH CHECK (auth.uid() = created_by);
+
+CREATE POLICY "Authenticated users can update tasks"
+  ON public.tasks FOR UPDATE
+  TO authenticated
+  USING (true);
+
+CREATE POLICY "Creators can delete tasks"
+  ON public.tasks FOR DELETE
+  TO authenticated
+  USING (auth.uid() = created_by);
+
+CREATE POLICY "Authenticated users can view task assignees"
+  ON public.task_assignees FOR SELECT
+  TO authenticated
+  USING (true);
+
+CREATE POLICY "Authenticated users can assign employees"
+  ON public.task_assignees FOR INSERT
+  TO authenticated
+  WITH CHECK (true);
+
+CREATE POLICY "Authenticated users can remove assignees"
+  ON public.task_assignees FOR DELETE
+  TO authenticated
+  USING (true);
+
+CREATE POLICY "Authenticated users can view all subtasks"
+  ON public.subtasks FOR SELECT
+  TO authenticated
+  USING (true);
+
+CREATE POLICY "Appointed employees or creator can add subtasks"
+  ON public.subtasks FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.task_assignees ta
+      WHERE ta.task_id = subtasks.task_id AND ta.employee_id = auth.uid()
+    )
+    OR EXISTS (
+      SELECT 1 FROM public.tasks t
+      WHERE t.id = subtasks.task_id AND t.created_by = auth.uid()
+    )
+  );
+
+CREATE POLICY "Authenticated users can update subtasks"
+  ON public.subtasks FOR UPDATE
+  TO authenticated
+  USING (true);
+
+CREATE POLICY "Authenticated users can delete subtasks"
+  ON public.subtasks FOR DELETE
+  TO authenticated
+  USING (true);

@@ -1,1 +1,1 @@
-{"root":["./src/app.tsx","./src/api.ts","./src/main.tsx","./src/types.ts","./src/components/employeecard.tsx","./src/components/topbar.tsx","./src/components/updateworkmodal.tsx","./src/utils/time.ts"],"version":"5.9.3"}
+{"root":["./src/app.tsx","./src/api.ts","./src/main.tsx","./src/types.ts","./src/vite-env.d.ts","./src/components/authscreen.tsx","./src/components/createtaskmodal.tsx","./src/components/employeecard.tsx","./src/components/projectcard.tsx","./src/components/topbar.tsx","./src/lib/supabase.ts","./src/utils/time.ts"],"version":"5.9.3"}

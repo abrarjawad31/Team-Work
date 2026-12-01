@@ -1,56 +1,212 @@
-import type { EmployeeGroup, TaskStatus, WorkTask } from './types';
+import { supabase } from './lib/supabase';
+import type { Profile, ProjectTask, Subtask, TaskStatus } from './types';
 
-export interface CreateTaskPayload {
-  employee_name: string;
-  department: string;
-  task_title: string;
-  status: TaskStatus;
-}
-
-async function handleResponse<T>(res: Response): Promise<T> {
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const message =
-      typeof data.error === 'string' && data.error
-        ? data.error
-        : `Request failed with status ${res.status}`;
-    throw new Error(message);
+function requireClient() {
+  if (!supabase) {
+    throw new Error(
+      'Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to client/.env.'
+    );
   }
-  return data as T;
+  return supabase;
 }
 
-export async function fetchTasks(): Promise<EmployeeGroup[]> {
-  const res = await fetch('/api/tasks');
-  const data = await handleResponse<{ employees: EmployeeGroup[] }>(res);
-  return data.employees;
+export function calculateProgress(
+  status: TaskStatus,
+  subtasks: Subtask[]
+): number {
+  if (status === 'done') return 100;
+  if (subtasks.length === 0) return 0;
+  const completedCount = subtasks.filter((s) => s.status === 'done').length;
+  return Math.round((completedCount / subtasks.length) * 100);
 }
 
-export async function createTask(payload: CreateTaskPayload): Promise<WorkTask> {
-  const res = await fetch('/api/tasks', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+export async function fetchDashboardData(): Promise<{
+  profiles: Profile[];
+  projects: ProjectTask[];
+}> {
+  const client = requireClient();
+
+  const [profilesRes, tasksRes, assigneesRes, subtasksRes] = await Promise.all([
+    client
+      .from('profiles')
+      .select('id, full_name, email, department, created_at')
+      .order('full_name', { ascending: true }),
+    client
+      .from('tasks')
+      .select(
+        'id, title, description, status, created_by, created_at, updated_at, completed_at'
+      )
+      .order('updated_at', { ascending: false }),
+    client.from('task_assignees').select('task_id, employee_id'),
+    client
+      .from('subtasks')
+      .select(
+        'id, task_id, title, status, assigned_to, created_by, created_at, updated_at, completed_at'
+      )
+      .order('created_at', { ascending: true }),
+  ]);
+
+  if (profilesRes.error) throw new Error(profilesRes.error.message);
+  if (tasksRes.error) throw new Error(tasksRes.error.message);
+  if (assigneesRes.error) throw new Error(assigneesRes.error.message);
+  if (subtasksRes.error) throw new Error(subtasksRes.error.message);
+
+  const profiles = (profilesRes.data || []) as Profile[];
+  const profileMap = new Map(profiles.map((p) => [p.id, p]));
+
+  const assigneesByTask = new Map<string, Profile[]>();
+  for (const row of assigneesRes.data || []) {
+    const profile = profileMap.get(row.employee_id);
+    if (!profile) continue;
+    const list = assigneesByTask.get(row.task_id) || [];
+    list.push(profile);
+    assigneesByTask.set(row.task_id, list);
+  }
+
+  const subtasksByTask = new Map<string, Subtask[]>();
+  for (const sub of (subtasksRes.data || []) as Subtask[]) {
+    const list = subtasksByTask.get(sub.task_id) || [];
+    list.push(sub);
+    subtasksByTask.set(sub.task_id, list);
+  }
+
+  const projects: ProjectTask[] = (tasksRes.data || []).map((task) => {
+    const taskSubtasks = subtasksByTask.get(task.id) || [];
+    const status = task.status as TaskStatus;
+    return {
+      ...task,
+      description: task.description || '',
+      status,
+      assignees: assigneesByTask.get(task.id) || [],
+      subtasks: taskSubtasks,
+      progress: calculateProgress(status, taskSubtasks),
+    };
   });
-  const data = await handleResponse<{ task: WorkTask }>(res);
-  return data.task;
+
+  return { profiles, projects };
 }
 
-export async function updateTaskStatus(
-  id: number,
+export async function createProjectTask(payload: {
+  title: string;
+  description: string;
+  status: TaskStatus;
+  createdBy: string;
+  assigneeIds: string[];
+}): Promise<void> {
+  const client = requireClient();
+
+  const { data: task, error: taskError } = await client
+    .from('tasks')
+    .insert({
+      title: payload.title,
+      description: payload.description,
+      status: payload.status,
+      created_by: payload.createdBy,
+      completed_at: payload.status === 'done' ? new Date().toISOString() : null,
+    })
+    .select('id')
+    .single();
+
+  if (taskError) throw new Error(taskError.message);
+
+  const uniqueAssignees = Array.from(new Set(payload.assigneeIds));
+  if (uniqueAssignees.length > 0) {
+    const { error: assignError } = await client.from('task_assignees').insert(
+      uniqueAssignees.map((employeeId) => ({
+        task_id: task.id,
+        employee_id: employeeId,
+      }))
+    );
+    if (assignError) throw new Error(assignError.message);
+  }
+}
+
+export async function updateProjectStatus(
+  taskId: string,
   status: TaskStatus
-): Promise<WorkTask> {
-  const res = await fetch(`/api/tasks/${id}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status }),
-  });
-  const data = await handleResponse<{ task: WorkTask }>(res);
-  return data.task;
+): Promise<void> {
+  const client = requireClient();
+  const { error } = await client
+    .from('tasks')
+    .update({
+      status,
+      completed_at: status === 'done' ? new Date().toISOString() : null,
+    })
+    .eq('id', taskId);
+
+  if (error) throw new Error(error.message);
 }
 
-export async function deleteTask(id: number): Promise<void> {
-  const res = await fetch(`/api/tasks/${id}`, {
-    method: 'DELETE',
+export async function deleteProjectTask(taskId: string): Promise<void> {
+  const client = requireClient();
+  const { error } = await client.from('tasks').delete().eq('id', taskId);
+  if (error) throw new Error(error.message);
+}
+
+export async function addAssigneeToTask(
+  taskId: string,
+  employeeId: string
+): Promise<void> {
+  const client = requireClient();
+  const { error } = await client
+    .from('task_assignees')
+    .insert({ task_id: taskId, employee_id: employeeId });
+
+  if (error && !error.message.includes('duplicate')) {
+    throw new Error(error.message);
+  }
+}
+
+export async function removeAssigneeFromTask(
+  taskId: string,
+  employeeId: string
+): Promise<void> {
+  const client = requireClient();
+  const { error } = await client
+    .from('task_assignees')
+    .delete()
+    .eq('task_id', taskId)
+    .eq('employee_id', employeeId);
+
+  if (error) throw new Error(error.message);
+}
+
+export async function createSubtask(payload: {
+  taskId: string;
+  title: string;
+  assignedTo: string;
+  createdBy: string;
+}): Promise<void> {
+  const client = requireClient();
+  const { error } = await client.from('subtasks').insert({
+    task_id: payload.taskId,
+    title: payload.title,
+    status: 'in_progress',
+    assigned_to: payload.assignedTo,
+    created_by: payload.createdBy,
   });
-  await handleResponse<{ deleted: boolean; id: number }>(res);
+
+  if (error) throw new Error(error.message);
+}
+
+export async function updateSubtaskStatus(
+  subtaskId: string,
+  status: TaskStatus
+): Promise<void> {
+  const client = requireClient();
+  const { error } = await client
+    .from('subtasks')
+    .update({
+      status,
+      completed_at: status === 'done' ? new Date().toISOString() : null,
+    })
+    .eq('id', subtaskId);
+
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteSubtask(subtaskId: string): Promise<void> {
+  const client = requireClient();
+  const { error } = await client.from('subtasks').delete().eq('id', subtaskId);
+  if (error) throw new Error(error.message);
 }

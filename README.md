@@ -1,54 +1,32 @@
 # Team Work Review
 
-A clean, minimalist, single-page internal dashboard so a manager can see what every employee is working on right now and what they have completed before—all on one screen.
+A clean, minimalist, single-page internal web app powered by **Supabase** (Auth + PostgreSQL) and **React + TypeScript + Tailwind CSS**.
 
-## Tech Stack
-- **Frontend (`client/`):** React, Vite, TypeScript, Tailwind CSS, `lucide-react`
-- **Backend (`server/`):** Node.js, Express, `mysql2/promise`, `cors`, `dotenv`
-- **Database:** MySQL (via local XAMPP)
+## Features
+- **Employee Authentication:** Employees register (name, department, email, password) or sign in before accessing the dashboard.
+- **Projects / Tasks & Appointed Employees:** Any employee can create a project/task and appoint team members to work on it.
+- **Subtasks & Progress (%):** Appointed employees can add subtasks inside a project, mark them done or stuck, and see real-time completion percentage (`0%–100%`).
+- **Team-Wide Visibility & History:** Every employee can view what teammates are currently working on, which projects they are appointed to, and their expandable past completed work (`View Past Work (X)`).
 
-## Setup Instructions
+## Supabase Setup
 
-### 1. Start MySQL in XAMPP
-1. Open the **XAMPP Control Panel**.
-2. Click **Start** next to **Apache** and **MySQL**.
+### 1. Create a Supabase Project
+1. Go to [https://supabase.com](https://supabase.com) and create a new project.
+2. In your Supabase Dashboard, open **SQL Editor** → **New Query**.
+3. Copy and run the contents of [`supabase_schema.sql`](./supabase_schema.sql).
+   - This creates `profiles`, `tasks`, `task_assignees`, and `subtasks`, along with the automatic signup trigger and Row Level Security (RLS) policies.
+4. *(Optional for instant testing)* In **Authentication** → **Providers** → **Email**, you can disable **Confirm email** so newly registered employees enter the dashboard immediately without email verification.
 
-### 2. Import the Database Schema
-1. Open [http://localhost/phpmyadmin](http://localhost/phpmyadmin) in your browser.
-2. Click the **Import** tab (or **SQL** tab).
-3. Select `schema.sql` from the project root and click **Import** / **Go**.
-   - This creates the `team_work_review` database, the `work_logs` table, and seed data for 5 employees.
-
-### 3. Configure Environment
-Default XAMPP MySQL settings are already pre-configured in `server/.env`:
+### 2. Configure Environment Variables
+Add your Supabase Project URL and Anon Key to `client/.env`:
 ```env
-PORT=5000
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_USER=root
-DB_PASSWORD=
-DB_NAME=team_work_review
-```
-*(If your XAMPP MySQL root user has a password, update `DB_PASSWORD` in `server/.env`.)*
-
-### 4. Install Dependencies
-From the project root:
-```bash
-npm run install:all
+VITE_SUPABASE_URL=https://your-project-ref.supabase.co
+VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
 ```
 
-### 5. Run the App
-Start both the Express API server (`http://localhost:5000`) and Vite React frontend (`http://localhost:5173`) together:
+### 3. Install & Run
 ```bash
-npm run dev
-```
-Or run them in separate terminals:
-```bash
-# Terminal 1 - Backend
-npm --prefix server run dev
-
-# Terminal 2 - Frontend
+npm --prefix client install
 npm --prefix client run dev
 ```
-
 Open [http://localhost:5173](http://localhost:5173) in your browser.
