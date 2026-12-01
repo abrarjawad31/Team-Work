@@ -319,17 +319,6 @@ export function App() {
                   key={emp.profile.id}
                   employee={emp}
                   isCurrentUser={emp.profile.id === session.user.id}
-                  onSubtaskStatusChange={async (subtaskId, status) => {
-                    await updateSubtaskStatus(subtaskId, status);
-                    await loadData();
-                    showToast(
-                      status === 'done'
-                        ? 'Subtask marked done'
-                        : status === 'stuck'
-                          ? 'Subtask flagged stuck'
-                          : 'Subtask resumed'
-                    );
-                  }}
                   onOpenProject={() => setActiveTab('projects')}
                 />
               ))}

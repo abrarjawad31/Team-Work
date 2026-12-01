@@ -1,48 +1,33 @@
 import { useState } from 'react';
 import {
-  AlertTriangle,
-  Check,
   CheckCircle2,
   ChevronDown,
-  Clock,
   FolderKanban,
-  Play,
 } from 'lucide-react';
-import type { EmployeeSummary, TaskStatus } from '../types';
-import { formatRelativeTime, formatShortDate } from '../utils/time';
+import type { EmployeeSummary } from '../types';
+import { formatShortDate } from '../utils/time';
 
 interface EmployeeCardProps {
   employee: EmployeeSummary;
   isCurrentUser: boolean;
-  onSubtaskStatusChange: (subtaskId: string, status: TaskStatus) => Promise<void>;
   onOpenProject: () => void;
 }
 
 export function EmployeeCard({
   employee,
   isCurrentUser,
-  onSubtaskStatusChange,
   onOpenProject,
 }: EmployeeCardProps) {
   const [isActiveExpanded, setIsActiveExpanded] = useState(false);
   const [isPastExpanded, setIsPastExpanded] = useState(false);
-  const [busySubtaskId, setBusySubtaskId] = useState<string | null>(null);
 
-  const activeCount =
-    employee.activeProjects.length + employee.activeSubtasks.length;
-  const isIdle = activeCount === 0;
+  const activeCount = employee.activeProjects.length;
+  const isIdle =
+    employee.activeProjects.length === 0 &&
+    employee.activeSubtasks.length === 0;
 
   const pastCount =
     employee.completedProjects.length + employee.completedSubtasks.length;
-
-  async function handleSubtaskAction(subtaskId: string, status: TaskStatus) {
-    setBusySubtaskId(subtaskId);
-    try {
-      await onSubtaskStatusChange(subtaskId, status);
-    } finally {
-      setBusySubtaskId(null);
-    }
-  }
 
   return (
     <article className="flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white shadow-xs transition hover:border-slate-300">
@@ -96,168 +81,60 @@ export function EmployeeCard({
         </button>
 
         {isActiveExpanded && (
-          <div className="mt-2 space-y-3 border-t border-slate-100 pt-2.5 pb-1">
-            {isIdle ? (
+          <div className="mt-2 space-y-2 border-t border-slate-100 pt-2.5 pb-1">
+            {employee.activeProjects.length === 0 ? (
               <p className="py-1 text-xs text-slate-400">
-                No active projects or subtasks right now.
+                No appointed active projects right now.
               </p>
             ) : (
-              <>
-                {/* Appointed Active Projects */}
-                {employee.activeProjects.length > 0 && (
-                  <div className="space-y-2">
-                    <p className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-                      Appointed Projects ({employee.activeProjects.length})
-                    </p>
-                    <ul className="space-y-2">
-                      {employee.activeProjects.map((project) => {
-                        const isStuck = project.status === 'stuck';
-                        return (
-                          <li
-                            key={project.id}
-                            onClick={onOpenProject}
-                            className={`cursor-pointer rounded-lg border p-3 transition hover:border-slate-300 ${
-                              isStuck
-                                ? 'border-red-200/80 bg-red-50/35'
-                                : 'border-slate-200/80 bg-slate-50/50'
+              <ul className="space-y-2">
+                {employee.activeProjects.map((project) => {
+                  const isStuck = project.status === 'stuck';
+                  return (
+                    <li
+                      key={project.id}
+                      onClick={onOpenProject}
+                      className={`cursor-pointer rounded-lg border p-3 transition hover:border-slate-300 ${
+                        isStuck
+                          ? 'border-red-200/80 bg-red-50/35'
+                          : 'border-slate-200/80 bg-slate-50/50'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <FolderKanban className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                          <span className="truncate text-sm font-medium text-slate-800">
+                            {project.title}
+                          </span>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                            isStuck
+                              ? 'bg-red-100 text-red-700'
+                              : 'bg-blue-100 text-blue-700'
+                          }`}
+                        >
+                          {isStuck ? 'Stuck' : 'In Progress'}
+                        </span>
+                      </div>
+
+                      <div className="mt-2 flex items-center gap-2.5">
+                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200/80">
+                          <div
+                            className={`h-full rounded-full transition-all ${
+                              isStuck ? 'bg-red-500' : 'bg-blue-600'
                             }`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex min-w-0 items-center gap-2">
-                                <FolderKanban className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                                <span className="truncate text-sm font-medium text-slate-800">
-                                  {project.title}
-                                </span>
-                              </div>
-                              <span
-                                className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                                  isStuck
-                                    ? 'bg-red-100 text-red-700'
-                                    : 'bg-blue-100 text-blue-700'
-                                }`}
-                              >
-                                {isStuck ? 'Stuck' : 'In Progress'}
-                              </span>
-                            </div>
-
-                            <div className="mt-2 flex items-center gap-2.5">
-                              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200/80">
-                                <div
-                                  className={`h-full rounded-full transition-all ${
-                                    isStuck ? 'bg-red-500' : 'bg-blue-600'
-                                  }`}
-                                  style={{ width: `${project.progress}%` }}
-                                />
-                              </div>
-                              <span className="text-xs font-medium text-slate-500 tabular-nums">
-                                {project.progress}%
-                              </span>
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                )}
-
-                {/* Active Subtasks */}
-                {employee.activeSubtasks.length > 0 && (
-                  <div className="space-y-2">
-                    <p className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-                      Active Subtasks ({employee.activeSubtasks.length})
-                    </p>
-                    <ul className="space-y-2">
-                      {employee.activeSubtasks.map((sub) => {
-                        const isStuck = sub.status === 'stuck';
-                        const isBusy = busySubtaskId === sub.id;
-
-                        return (
-                          <li
-                            key={sub.id}
-                            className={`rounded-lg border p-3 ${
-                              isStuck
-                                ? 'border-red-200/80 bg-red-50/35'
-                                : 'border-slate-200/80 bg-white'
-                            }`}
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <span
-                                className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                                  isStuck
-                                    ? 'bg-red-100 text-red-700'
-                                    : 'bg-blue-100 text-blue-700'
-                                }`}
-                              >
-                                <span
-                                  className={`h-1.5 w-1.5 rounded-full ${
-                                    isStuck ? 'bg-red-600' : 'bg-blue-600'
-                                  }`}
-                                />
-                                {isStuck ? 'Stuck' : 'In Progress'}
-                              </span>
-                              <span className="inline-flex items-center gap-1 text-xs text-slate-400">
-                                <Clock className="h-3 w-3" />
-                                {formatRelativeTime(sub.updated_at)}
-                              </span>
-                            </div>
-
-                            <p className="mt-1.5 text-sm font-medium text-slate-800">
-                              {sub.title}
-                            </p>
-                            <p className="mt-0.5 text-xs text-slate-400">
-                              Project: {sub.project_title}
-                            </p>
-
-                            {isCurrentUser && (
-                              <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() =>
-                                    handleSubtaskAction(sub.id, 'done')
-                                  }
-                                  className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-50"
-                                >
-                                  <Check className="h-3 w-3" />
-                                  Mark Done
-                                </button>
-
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() =>
-                                    handleSubtaskAction(
-                                      sub.id,
-                                      isStuck ? 'in_progress' : 'stuck'
-                                    )
-                                  }
-                                  className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition disabled:opacity-50 ${
-                                    isStuck
-                                      ? 'border-blue-200 bg-white text-blue-700 hover:bg-blue-50'
-                                      : 'border-slate-200 bg-white text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700'
-                                  }`}
-                                >
-                                  {isStuck ? (
-                                    <>
-                                      <Play className="h-3 w-3" />
-                                      Resume
-                                    </>
-                                  ) : (
-                                    <>
-                                      <AlertTriangle className="h-3 w-3" />
-                                      Flag Stuck
-                                    </>
-                                  )}
-                                </button>
-                              </div>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                )}
-              </>
+                            style={{ width: `${project.progress}%` }}
+                          />
+                        </div>
+                        <span className="text-xs font-medium text-slate-500 tabular-nums">
+                          {project.progress}%
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
           </div>
         )}
