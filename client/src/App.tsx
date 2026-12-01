@@ -154,35 +154,22 @@ export function App() {
   }, [profiles, projects]);
 
   const employeeCounts = useMemo(() => {
-    let in_progress = 0;
-    let stuck = 0;
+    let working = 0;
     let idle = 0;
 
     for (const emp of employeeSummaries) {
       const hasActive =
         emp.activeProjects.length > 0 || emp.activeSubtasks.length > 0;
-      if (!hasActive) {
-        idle += 1;
+      if (hasActive) {
+        working += 1;
       } else {
-        if (
-          emp.activeProjects.some((p) => p.status === 'in_progress') ||
-          emp.activeSubtasks.some((s) => s.status === 'in_progress')
-        ) {
-          in_progress += 1;
-        }
-        if (
-          emp.activeProjects.some((p) => p.status === 'stuck') ||
-          emp.activeSubtasks.some((s) => s.status === 'stuck')
-        ) {
-          stuck += 1;
-        }
+        idle += 1;
       }
     }
 
     return {
       all: employeeSummaries.length,
-      in_progress,
-      stuck,
+      working,
       idle,
     };
   }, [employeeSummaries]);
@@ -204,20 +191,7 @@ export function App() {
         emp.activeProjects.length === 0 && emp.activeSubtasks.length === 0;
 
       if (employeeFilter === 'idle' && !isIdle) return false;
-      if (
-        employeeFilter === 'in_progress' &&
-        !emp.activeProjects.some((p) => p.status === 'in_progress') &&
-        !emp.activeSubtasks.some((s) => s.status === 'in_progress')
-      ) {
-        return false;
-      }
-      if (
-        employeeFilter === 'stuck' &&
-        !emp.activeProjects.some((p) => p.status === 'stuck') &&
-        !emp.activeSubtasks.some((s) => s.status === 'stuck')
-      ) {
-        return false;
-      }
+      if (employeeFilter === 'working' && isIdle) return false;
 
       if (!query) return true;
 

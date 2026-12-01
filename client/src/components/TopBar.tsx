@@ -32,8 +32,7 @@ interface TopBarProps {
 
 const EMPLOYEE_FILTERS: { key: EmployeeFilterStatus; label: string }[] = [
   { key: 'all', label: 'All' },
-  { key: 'in_progress', label: 'In Progress' },
-  { key: 'stuck', label: 'Stuck' },
+  { key: 'working', label: 'Working' },
   { key: 'idle', label: 'Idle' },
 ];
 
@@ -176,10 +175,8 @@ export function TopBar({
               ? EMPLOYEE_FILTERS.map(({ key, label }) => {
                   const isActive = employeeFilter === key;
                   let activeClass = 'bg-slate-900 text-white border-slate-900';
-                  if (isActive && key === 'in_progress') {
-                    activeClass = 'bg-blue-600 text-white border-blue-600';
-                  } else if (isActive && key === 'stuck') {
-                    activeClass = 'bg-red-600 text-white border-red-600';
+                  if (isActive && key === 'working') {
+                    activeClass = 'bg-emerald-600 text-white border-emerald-600';
                   } else if (isActive && key === 'idle') {
                     activeClass = 'bg-slate-700 text-white border-slate-700';
                   }

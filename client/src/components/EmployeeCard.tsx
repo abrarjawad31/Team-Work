@@ -31,9 +31,6 @@ export function EmployeeCard({
   const activeCount =
     employee.activeProjects.length + employee.activeSubtasks.length;
   const isIdle = activeCount === 0;
-  const hasStuck =
-    employee.activeProjects.some((p) => p.status === 'stuck') ||
-    employee.activeSubtasks.some((s) => s.status === 'stuck');
 
   const pastCount =
     employee.completedProjects.length + employee.completedSubtasks.length;
@@ -73,15 +70,10 @@ export function EmployeeCard({
               <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
               Idle
             </span>
-          ) : hasStuck ? (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-700">
-              <span className="h-1.5 w-1.5 rounded-full bg-red-600" />
-              Stuck
-            </span>
           ) : (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-700">
-              <span className="h-1.5 w-1.5 rounded-full bg-blue-600" />
-              In Progress
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+              Working
             </span>
           )}
         </div>

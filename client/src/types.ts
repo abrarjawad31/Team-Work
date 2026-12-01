@@ -2,7 +2,7 @@ export type TaskStatus = 'in_progress' | 'stuck' | 'done';
 
 export type ViewTab = 'employees' | 'projects';
 
-export type EmployeeFilterStatus = 'all' | 'in_progress' | 'stuck' | 'idle';
+export type EmployeeFilterStatus = 'all' | 'working' | 'idle';
 
 export type ProjectFilterStatus = 'all' | 'in_progress' | 'stuck' | 'done';
 
