@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Play,
   Plus,
@@ -45,6 +46,7 @@ export function ProjectCard({
   const [subtaskTitle, setSubtaskTitle] = useState('');
   const [isAddingSubtask, setIsAddingSubtask] = useState(false);
   const [showAddAssignee, setShowAddAssignee] = useState(false);
+  const [isSubtasksExpanded, setIsSubtasksExpanded] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const isCreator = project.created_by === currentUserId;
@@ -222,142 +224,163 @@ export function ProjectCard({
         )}
       </div>
 
-      {/* Subtasks */}
-      <div className="mt-4 border-t border-slate-100 pt-3.5">
-        <p className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-          Subtasks ({project.subtasks.length})
-        </p>
+      {/* Subtasks Dropdown */}
+      <div className="mt-4 border-t border-slate-100 pt-2.5">
+        <button
+          type="button"
+          onClick={() => setIsSubtasksExpanded((prev) => !prev)}
+          aria-expanded={isSubtasksExpanded}
+          className="flex w-full items-center justify-between py-1 text-xs font-medium text-slate-600 transition hover:text-slate-900"
+        >
+          <span>View Subtasks ({project.subtasks.length})</span>
+          <ChevronDown
+            className={`h-4 w-4 text-slate-400 transition-transform duration-200 ${
+              isSubtasksExpanded ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
 
-        {project.subtasks.length > 0 && (
-          <ul className="mt-2 space-y-1.5">
-            {project.subtasks.map((sub) => {
-              const assignee = sub.assigned_to
-                ? profileMap.get(sub.assigned_to)
-                : null;
-              const isDone = sub.status === 'done';
-              const isStuck = sub.status === 'stuck';
-              const canEditSubtask =
-                sub.assigned_to === currentUserId ||
-                sub.created_by === currentUserId;
+        {isSubtasksExpanded && (
+          <div className="mt-2 space-y-2 border-t border-slate-100 pt-2.5">
+            {project.subtasks.length === 0 ? (
+              <p className="text-xs text-slate-400">No subtasks added yet.</p>
+            ) : (
+              <ul className="space-y-1.5">
+                {project.subtasks.map((sub) => {
+                  const assignee = sub.assigned_to
+                    ? profileMap.get(sub.assigned_to)
+                    : null;
+                  const isDone = sub.status === 'done';
+                  const isStuck = sub.status === 'stuck';
+                  const canEditSubtask =
+                    sub.assigned_to === currentUserId ||
+                    sub.created_by === currentUserId;
 
-              return (
-                <li
-                  key={sub.id}
-                  className="group flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/50 px-3 py-2 text-xs"
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    {canEditSubtask ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onSubtaskStatusChange(
-                            sub.id,
-                            isDone ? 'in_progress' : 'done'
-                          )
-                        }
-                        title={isDone ? 'Reopen subtask' : 'Mark subtask done'}
-                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition ${
-                          isDone
-                            ? 'border-emerald-500 bg-emerald-500 text-white'
-                            : 'border-slate-300 bg-white hover:border-emerald-500'
-                        }`}
-                      >
-                        {isDone && <Check className="h-3 w-3" />}
-                      </button>
-                    ) : (
-                      <span
-                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
-                          isDone
-                            ? 'border-emerald-500 bg-emerald-500 text-white'
-                            : 'border-slate-200 bg-slate-100'
-                        }`}
-                      >
-                        {isDone && <Check className="h-3 w-3" />}
-                      </span>
-                    )}
-
-                    <div className="min-w-0">
-                      <span
-                        className={`block truncate font-medium ${
-                          isDone
-                            ? 'text-slate-400 line-through'
-                            : 'text-slate-700'
-                        }`}
-                      >
-                        {sub.title}
-                      </span>
-                      {assignee && (
-                        <span className="text-[11px] text-slate-400">
-                          {assignee.full_name}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    {isStuck && (
-                      <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700">
-                        Stuck
-                      </span>
-                    )}
-                    {canEditSubtask && !isDone && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onSubtaskStatusChange(
-                            sub.id,
-                            isStuck ? 'in_progress' : 'stuck'
-                          )
-                        }
-                        title={isStuck ? 'Resume' : 'Flag stuck'}
-                        className="rounded p-1 text-slate-400 opacity-0 transition group-hover:opacity-100 hover:bg-slate-200/70 hover:text-slate-700"
-                      >
-                        {isStuck ? (
-                          <Play className="h-3 w-3" />
+                  return (
+                    <li
+                      key={sub.id}
+                      className="group flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/50 px-3 py-2 text-xs"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        {canEditSubtask ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onSubtaskStatusChange(
+                                sub.id,
+                                isDone ? 'in_progress' : 'done'
+                              )
+                            }
+                            title={
+                              isDone ? 'Reopen subtask' : 'Mark subtask done'
+                            }
+                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition ${
+                              isDone
+                                ? 'border-emerald-500 bg-emerald-500 text-white'
+                                : 'border-slate-300 bg-white hover:border-emerald-500'
+                            }`}
+                          >
+                            {isDone && <Check className="h-3 w-3" />}
+                          </button>
                         ) : (
-                          <AlertTriangle className="h-3 w-3" />
+                          <span
+                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                              isDone
+                                ? 'border-emerald-500 bg-emerald-500 text-white'
+                                : 'border-slate-200 bg-slate-100'
+                            }`}
+                          >
+                            {isDone && <Check className="h-3 w-3" />}
+                          </span>
                         )}
-                      </button>
-                    )}
-                    {canEditSubtask && (
-                      <button
-                        type="button"
-                        onClick={() => onDeleteSubtask(sub.id)}
-                        title="Delete subtask"
-                        className="rounded p-1 text-slate-300 opacity-0 transition group-hover:opacity-100 hover:bg-slate-200/70 hover:text-red-600"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
 
-        {canAddSubtask ? (
-          <form onSubmit={handleSubtaskSubmit} className="mt-2.5 flex gap-2">
-            <input
-              type="text"
-              value={subtaskTitle}
-              onChange={(e) => setSubtaskTitle(e.target.value)}
-              placeholder="Add a subtask to complete..."
-              className="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={isAddingSubtask || !subtaskTitle.trim()}
-              className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800 disabled:opacity-50"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Add
-            </button>
-          </form>
-        ) : (
-          <p className="mt-2 text-[11px] text-slate-400">
-            Only appointed employees can add subtasks here.
-          </p>
+                        <div className="min-w-0">
+                          <span
+                            className={`block truncate font-medium ${
+                              isDone
+                                ? 'text-slate-400 line-through'
+                                : 'text-slate-700'
+                            }`}
+                          >
+                            {sub.title}
+                          </span>
+                          {assignee && (
+                            <span className="text-[11px] text-slate-400">
+                              {assignee.full_name}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {isStuck && (
+                          <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700">
+                            Stuck
+                          </span>
+                        )}
+                        {canEditSubtask && !isDone && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onSubtaskStatusChange(
+                                sub.id,
+                                isStuck ? 'in_progress' : 'stuck'
+                              )
+                            }
+                            title={isStuck ? 'Resume' : 'Flag stuck'}
+                            className="rounded p-1 text-slate-400 opacity-0 transition group-hover:opacity-100 hover:bg-slate-200/70 hover:text-slate-700"
+                          >
+                            {isStuck ? (
+                              <Play className="h-3 w-3" />
+                            ) : (
+                              <AlertTriangle className="h-3 w-3" />
+                            )}
+                          </button>
+                        )}
+                        {canEditSubtask && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteSubtask(sub.id)}
+                            title="Delete subtask"
+                            className="rounded p-1 text-slate-300 opacity-0 transition group-hover:opacity-100 hover:bg-slate-200/70 hover:text-red-600"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {canAddSubtask ? (
+              <form
+                onSubmit={handleSubtaskSubmit}
+                className="mt-2.5 flex gap-2"
+              >
+                <input
+                  type="text"
+                  value={subtaskTitle}
+                  onChange={(e) => setSubtaskTitle(e.target.value)}
+                  placeholder="Add a subtask to complete..."
+                  className="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={isAddingSubtask || !subtaskTitle.trim()}
+                  className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800 disabled:opacity-50"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add
+                </button>
+              </form>
+            ) : (
+              <p className="mt-2 text-[11px] text-slate-400">
+                Only appointed employees can add subtasks here.
+              </p>
+            )}
+          </div>
         )}
       </div>
 
