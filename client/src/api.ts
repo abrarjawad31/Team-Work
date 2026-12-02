@@ -41,7 +41,7 @@ export async function fetchDashboardData(): Promise<{
       client
         .from('tasks')
         .select(
-          'id, title, description, status, created_by, created_at, updated_at, completed_at'
+          'id, title, description, status, due_date, created_by, created_at, updated_at, completed_at'
         )
         .order('updated_at', { ascending: false }),
       client.from('task_assignees').select('task_id, employee_id'),
@@ -114,6 +114,7 @@ export async function createProjectTask(payload: {
   title: string;
   description: string;
   status: TaskStatus;
+  dueDate: string | null;
   createdBy: string;
   assigneeIds: string[];
 }): Promise<void> {
@@ -125,6 +126,7 @@ export async function createProjectTask(payload: {
       title: payload.title,
       description: payload.description,
       status: payload.status,
+      due_date: payload.dueDate || null,
       created_by: payload.createdBy,
       completed_at: payload.status === 'done' ? new Date().toISOString() : null,
     })

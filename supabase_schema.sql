@@ -35,11 +35,14 @@ CREATE TABLE IF NOT EXISTS public.tasks (
   title TEXT NOT NULL,
   description TEXT DEFAULT '',
   status TEXT NOT NULL DEFAULT 'in_progress' CHECK (status IN ('in_progress', 'stuck', 'done')),
+  due_date DATE NULL,
   created_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW(),
   completed_at TIMESTAMPTZ NULL
 );
+
+ALTER TABLE public.tasks ADD COLUMN IF NOT EXISTS due_date DATE NULL;
 
 -- 3. Task Assignees (Many-to-Many: employees appointed to a task/project)
 CREATE TABLE IF NOT EXISTS public.task_assignees (

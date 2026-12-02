@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
+  Calendar,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -15,7 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Profile, ProjectTask, TaskStatus } from '../types';
-import { formatRelativeTime } from '../utils/time';
+import { formatRelativeTime, formatShortDate } from '../utils/time';
 
 interface ProjectCardProps {
   project: ProjectTask;
@@ -124,6 +125,20 @@ export function ProjectCard({
               <Clock className="h-3 w-3" />
               {formatRelativeTime(project.updated_at)}
             </span>
+            {project.due_date && (
+              <span
+                className={`inline-flex items-center gap-1 text-xs ${
+                  project.status !== 'done' &&
+                  new Date(project.due_date) <
+                    new Date(new Date().toDateString())
+                    ? 'font-medium text-red-600'
+                    : 'text-slate-500'
+                }`}
+              >
+                <Calendar className="h-3 w-3" />
+                Due {formatShortDate(project.due_date)}
+              </span>
+            )}
           </div>
           <h2 className="mt-2 text-base font-semibold text-slate-900">
             {project.title}

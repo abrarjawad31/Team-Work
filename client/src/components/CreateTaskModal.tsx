@@ -11,6 +11,7 @@ interface CreateTaskModalProps {
     title: string;
     description: string;
     status: TaskStatus;
+    dueDate: string | null;
     assigneeIds: string[];
   }) => Promise<void>;
 }
@@ -42,6 +43,7 @@ export function CreateTaskModal({
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState<TaskStatus>('in_progress');
+  const [dueDate, setDueDate] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -51,6 +53,7 @@ export function CreateTaskModal({
     setTitle('');
     setDescription('');
     setStatus('in_progress');
+    setDueDate('');
     setSelectedIds(currentUserId ? [currentUserId] : []);
     setError('');
   }, [isOpen, currentUserId]);
@@ -82,6 +85,7 @@ export function CreateTaskModal({
         title: title.trim(),
         description: description.trim(),
         status,
+        dueDate: dueDate || null,
         assigneeIds: selectedIds,
       });
       onClose();
@@ -159,6 +163,22 @@ export function CreateTaskModal({
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Brief goal or scope..."
               className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="task-due-date-input"
+              className="mb-1.5 block text-xs font-medium text-slate-700"
+            >
+              Expected Completion Date
+            </label>
+            <input
+              id="task-due-date-input"
+              type="date"
+              value={dueDate}
+              onChange={(e) => setDueDate(e.target.value)}
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 focus:outline-none"
             />
           </div>
 
