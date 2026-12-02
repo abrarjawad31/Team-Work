@@ -145,16 +145,28 @@ CREATE POLICY "Authenticated users can view task assignees"
   USING (true);
 
 DROP POLICY IF EXISTS "Authenticated users can assign employees" ON public.task_assignees;
-CREATE POLICY "Authenticated users can assign employees"
+DROP POLICY IF EXISTS "Creators can assign employees" ON public.task_assignees;
+CREATE POLICY "Creators can assign employees"
   ON public.task_assignees FOR INSERT
   TO authenticated
-  WITH CHECK (true);
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.tasks t
+      WHERE t.id = task_assignees.task_id AND t.created_by = auth.uid()
+    )
+  );
 
 DROP POLICY IF EXISTS "Authenticated users can remove assignees" ON public.task_assignees;
-CREATE POLICY "Authenticated users can remove assignees"
+DROP POLICY IF EXISTS "Creators can remove assignees" ON public.task_assignees;
+CREATE POLICY "Creators can remove assignees"
   ON public.task_assignees FOR DELETE
   TO authenticated
-  USING (true);
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.tasks t
+      WHERE t.id = task_assignees.task_id AND t.created_by = auth.uid()
+    )
+  );
 
 DROP POLICY IF EXISTS "Authenticated users can view all subtasks" ON public.subtasks;
 CREATE POLICY "Authenticated users can view all subtasks"

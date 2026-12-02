@@ -167,7 +167,7 @@ export function ProjectCard({
           <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
             Appointed Employees
           </span>
-          {canAddSubtask && unassignedProfiles.length > 0 && (
+          {isCreator && unassignedProfiles.length > 0 && (
             <button
               type="button"
               onClick={() => setShowAddAssignee((prev) => !prev)}
@@ -189,7 +189,7 @@ export function ProjectCard({
                 className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-700"
               >
                 {member.full_name}
-                {canAddSubtask && (
+                {isCreator && (
                   <button
                     type="button"
                     onClick={() => onRemoveAssignee(project.id, member.id)}
@@ -204,7 +204,7 @@ export function ProjectCard({
           )}
         </div>
 
-        {canAddSubtask && showAddAssignee && unassignedProfiles.length > 0 && (
+        {isCreator && showAddAssignee && unassignedProfiles.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5 rounded-lg border border-slate-200 bg-slate-50 p-2">
             {unassignedProfiles.map((profile) => (
               <button
