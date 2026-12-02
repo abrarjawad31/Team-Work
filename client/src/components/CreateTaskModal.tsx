@@ -48,6 +48,8 @@ export function CreateTaskModal({
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const todayStr = new Date().toLocaleDateString('en-CA');
+
   useEffect(() => {
     if (!isOpen) return;
     setTitle('');
@@ -72,6 +74,10 @@ export function CreateTaskModal({
 
     if (!title.trim()) {
       setError('Please enter a project or task title.');
+      return;
+    }
+    if (dueDate && dueDate < todayStr) {
+      setError('Expected completion date must be today or an upcoming date.');
       return;
     }
     if (selectedIds.length === 0) {
@@ -176,6 +182,7 @@ export function CreateTaskModal({
             <input
               id="task-due-date-input"
               type="date"
+              min={todayStr}
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
               className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 focus:outline-none"
