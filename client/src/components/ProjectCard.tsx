@@ -1,10 +1,13 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   Check,
   CheckCircle2,
   ChevronDown,
   Clock,
+  FileText,
+  Image as ImageIcon,
+  Paperclip,
   Play,
   Plus,
   Trash2,
@@ -29,6 +32,12 @@ interface ProjectCardProps {
   ) => Promise<void>;
   onSubtaskStatusChange: (subtaskId: string, status: TaskStatus) => Promise<void>;
   onDeleteSubtask: (subtaskId: string) => Promise<void>;
+  onUploadAttachment: (
+    taskId: string,
+    subtaskId: string,
+    file: File
+  ) => Promise<void>;
+  onDeleteAttachment: (attachmentId: string, filePath: string) => Promise<void>;
 }
 
 export function ProjectCard({
@@ -42,12 +51,19 @@ export function ProjectCard({
   onAddSubtask,
   onSubtaskStatusChange,
   onDeleteSubtask,
+  onUploadAttachment,
+  onDeleteAttachment,
 }: ProjectCardProps) {
   const [subtaskTitle, setSubtaskTitle] = useState('');
   const [isAddingSubtask, setIsAddingSubtask] = useState(false);
   const [showAddAssignee, setShowAddAssignee] = useState(false);
   const [isSubtasksExpanded, setIsSubtasksExpanded] = useState(false);
+  const [uploadingSubtaskId, setUploadingSubtaskId] = useState<string | null>(
+    null
+  );
   const [busyId, setBusyId] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const targetSubtaskIdRef = useRef<string | null>(null);
 
   const isCreator = project.created_by === currentUserId;
   const isAssigned = project.assignees.some((a) => a.id === currentUserId);
@@ -242,6 +258,26 @@ export function ProjectCard({
 
         {isSubtasksExpanded && (
           <div className="mt-2 space-y-2 border-t border-slate-100 pt-2.5">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                const subtaskId = targetSubtaskIdRef.current;
+                e.target.value = '';
+                if (!file || !subtaskId) return;
+                setUploadingSubtaskId(subtaskId);
+                try {
+                  await onUploadAttachment(project.id, subtaskId, file);
+                } finally {
+                  setUploadingSubtaskId(null);
+                  targetSubtaskIdRef.current = null;
+                }
+              }}
+            />
+
             {project.subtasks.length === 0 ? (
               <p className="text-xs text-slate-400">No subtasks added yet.</p>
             ) : (
@@ -255,99 +291,165 @@ export function ProjectCard({
                   const canEditSubtask =
                     sub.assigned_to === currentUserId ||
                     sub.created_by === currentUserId;
+                  const isUploadingThis = uploadingSubtaskId === sub.id;
 
                   return (
                     <li
                       key={sub.id}
-                      className="group flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/50 px-3 py-2 text-xs"
+                      className="group rounded-lg border border-slate-100 bg-slate-50/50 px-3 py-2 text-xs"
                     >
-                      <div className="flex min-w-0 items-center gap-2">
-                        {canEditSubtask ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onSubtaskStatusChange(
-                                sub.id,
-                                isDone ? 'in_progress' : 'done'
-                              )
-                            }
-                            title={
-                              isDone ? 'Reopen subtask' : 'Mark subtask done'
-                            }
-                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition ${
-                              isDone
-                                ? 'border-emerald-500 bg-emerald-500 text-white'
-                                : 'border-slate-300 bg-white hover:border-emerald-500'
-                            }`}
-                          >
-                            {isDone && <Check className="h-3 w-3" />}
-                          </button>
-                        ) : (
-                          <span
-                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
-                              isDone
-                                ? 'border-emerald-500 bg-emerald-500 text-white'
-                                : 'border-slate-200 bg-slate-100'
-                            }`}
-                          >
-                            {isDone && <Check className="h-3 w-3" />}
-                          </span>
-                        )}
-
-                        <div className="min-w-0">
-                          <span
-                            className={`block truncate font-medium ${
-                              isDone
-                                ? 'text-slate-400 line-through'
-                                : 'text-slate-700'
-                            }`}
-                          >
-                            {sub.title}
-                          </span>
-                          {assignee && (
-                            <span className="text-[11px] text-slate-400">
-                              {assignee.full_name}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          {canEditSubtask ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onSubtaskStatusChange(
+                                  sub.id,
+                                  isDone ? 'in_progress' : 'done'
+                                )
+                              }
+                              title={
+                                isDone ? 'Reopen subtask' : 'Mark subtask done'
+                              }
+                              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition ${
+                                isDone
+                                  ? 'border-emerald-500 bg-emerald-500 text-white'
+                                  : 'border-slate-300 bg-white hover:border-emerald-500'
+                              }`}
+                            >
+                              {isDone && <Check className="h-3 w-3" />}
+                            </button>
+                          ) : (
+                            <span
+                              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                                isDone
+                                  ? 'border-emerald-500 bg-emerald-500 text-white'
+                                  : 'border-slate-200 bg-slate-100'
+                              }`}
+                            >
+                              {isDone && <Check className="h-3 w-3" />}
                             </span>
+                          )}
+
+                          <div className="min-w-0">
+                            <span
+                              className={`block truncate font-medium ${
+                                isDone
+                                  ? 'text-slate-400 line-through'
+                                  : 'text-slate-700'
+                              }`}
+                            >
+                              {sub.title}
+                            </span>
+                            {assignee && (
+                              <span className="text-[11px] text-slate-400">
+                                {assignee.full_name}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-1">
+                          {isStuck && (
+                            <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700">
+                              Stuck
+                            </span>
+                          )}
+                          {canEditSubtask && (
+                            <button
+                              type="button"
+                              disabled={isUploadingThis}
+                              onClick={() => {
+                                targetSubtaskIdRef.current = sub.id;
+                                fileInputRef.current?.click();
+                              }}
+                              title="Attach image or document"
+                              className="rounded p-1 text-slate-400 transition hover:bg-slate-200/70 hover:text-blue-600 disabled:opacity-50"
+                            >
+                              <Paperclip className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                          {canEditSubtask && !isDone && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onSubtaskStatusChange(
+                                  sub.id,
+                                  isStuck ? 'in_progress' : 'stuck'
+                                )
+                              }
+                              title={isStuck ? 'Resume' : 'Flag stuck'}
+                              className="rounded p-1 text-slate-400 opacity-0 transition group-hover:opacity-100 hover:bg-slate-200/70 hover:text-slate-700"
+                            >
+                              {isStuck ? (
+                                <Play className="h-3 w-3" />
+                              ) : (
+                                <AlertTriangle className="h-3 w-3" />
+                              )}
+                            </button>
+                          )}
+                          {canEditSubtask && (
+                            <button
+                              type="button"
+                              onClick={() => onDeleteSubtask(sub.id)}
+                              title="Delete subtask"
+                              className="rounded p-1 text-slate-300 opacity-0 transition group-hover:opacity-100 hover:bg-slate-200/70 hover:text-red-600"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
                           )}
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        {isStuck && (
-                          <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700">
-                            Stuck
-                          </span>
-                        )}
-                        {canEditSubtask && !isDone && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onSubtaskStatusChange(
-                                sub.id,
-                                isStuck ? 'in_progress' : 'stuck'
-                              )
-                            }
-                            title={isStuck ? 'Resume' : 'Flag stuck'}
-                            className="rounded p-1 text-slate-400 opacity-0 transition group-hover:opacity-100 hover:bg-slate-200/70 hover:text-slate-700"
-                          >
-                            {isStuck ? (
-                              <Play className="h-3 w-3" />
-                            ) : (
-                              <AlertTriangle className="h-3 w-3" />
-                            )}
-                          </button>
-                        )}
-                        {canEditSubtask && (
-                          <button
-                            type="button"
-                            onClick={() => onDeleteSubtask(sub.id)}
-                            title="Delete subtask"
-                            className="rounded p-1 text-slate-300 opacity-0 transition group-hover:opacity-100 hover:bg-slate-200/70 hover:text-red-600"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </button>
-                        )}
-                      </div>
+                      {isUploadingThis && (
+                        <p className="mt-1.5 pl-6 text-[11px] text-blue-600">
+                          Uploading file...
+                        </p>
+                      )}
+
+                      {sub.attachments.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1.5 pl-6">
+                          {sub.attachments.map((att) => {
+                            const isImage = att.file_type.startsWith('image/');
+                            const canDeleteAtt =
+                              att.uploaded_by === currentUserId;
+                            return (
+                              <span
+                                key={att.id}
+                                className="inline-flex max-w-full items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-700"
+                              >
+                                {isImage ? (
+                                  <ImageIcon className="h-3 w-3 shrink-0 text-blue-500" />
+                                ) : (
+                                  <FileText className="h-3 w-3 shrink-0 text-slate-400" />
+                                )}
+                                <a
+                                  href={att.file_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="max-w-[160px] truncate hover:text-blue-600 hover:underline"
+                                  title={att.file_name}
+                                >
+                                  {att.file_name}
+                                </a>
+                                {canDeleteAtt && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onDeleteAttachment(att.id, att.file_path)
+                                    }
+                                    title="Remove attachment"
+                                    className="ml-0.5 text-slate-400 hover:text-red-600"
+                                  >
+                                    <X className="h-3 w-3" />
+                                  </button>
+                                )}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
                     </li>
                   );
                 })}

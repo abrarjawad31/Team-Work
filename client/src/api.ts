@@ -1,5 +1,11 @@
 import { supabase } from './lib/supabase';
-import type { Profile, ProjectTask, Subtask, TaskStatus } from './types';
+import type {
+  Profile,
+  ProjectTask,
+  Subtask,
+  SubtaskAttachment,
+  TaskStatus,
+} from './types';
 
 function requireClient() {
   if (!supabase) {
@@ -26,30 +32,38 @@ export async function fetchDashboardData(): Promise<{
 }> {
   const client = requireClient();
 
-  const [profilesRes, tasksRes, assigneesRes, subtasksRes] = await Promise.all([
-    client
-      .from('profiles')
-      .select('id, full_name, email, department, created_at')
-      .order('full_name', { ascending: true }),
-    client
-      .from('tasks')
-      .select(
-        'id, title, description, status, created_by, created_at, updated_at, completed_at'
-      )
-      .order('updated_at', { ascending: false }),
-    client.from('task_assignees').select('task_id, employee_id'),
-    client
-      .from('subtasks')
-      .select(
-        'id, task_id, title, status, assigned_to, created_by, created_at, updated_at, completed_at'
-      )
-      .order('created_at', { ascending: true }),
-  ]);
+  const [profilesRes, tasksRes, assigneesRes, subtasksRes, attachmentsRes] =
+    await Promise.all([
+      client
+        .from('profiles')
+        .select('id, full_name, email, department, created_at')
+        .order('full_name', { ascending: true }),
+      client
+        .from('tasks')
+        .select(
+          'id, title, description, status, created_by, created_at, updated_at, completed_at'
+        )
+        .order('updated_at', { ascending: false }),
+      client.from('task_assignees').select('task_id, employee_id'),
+      client
+        .from('subtasks')
+        .select(
+          'id, task_id, title, status, assigned_to, created_by, created_at, updated_at, completed_at'
+        )
+        .order('created_at', { ascending: true }),
+      client
+        .from('subtask_attachments')
+        .select(
+          'id, subtask_id, file_name, file_path, file_url, file_type, file_size, uploaded_by, created_at'
+        )
+        .order('created_at', { ascending: true }),
+    ]);
 
   if (profilesRes.error) throw new Error(profilesRes.error.message);
   if (tasksRes.error) throw new Error(tasksRes.error.message);
   if (assigneesRes.error) throw new Error(assigneesRes.error.message);
   if (subtasksRes.error) throw new Error(subtasksRes.error.message);
+  if (attachmentsRes.error) throw new Error(attachmentsRes.error.message);
 
   const profiles = (profilesRes.data || []) as Profile[];
   const profileMap = new Map(profiles.map((p) => [p.id, p]));
@@ -63,10 +77,20 @@ export async function fetchDashboardData(): Promise<{
     assigneesByTask.set(row.task_id, list);
   }
 
+  const attachmentsBySubtask = new Map<string, SubtaskAttachment[]>();
+  for (const att of (attachmentsRes.data || []) as SubtaskAttachment[]) {
+    const list = attachmentsBySubtask.get(att.subtask_id) || [];
+    list.push(att);
+    attachmentsBySubtask.set(att.subtask_id, list);
+  }
+
   const subtasksByTask = new Map<string, Subtask[]>();
-  for (const sub of (subtasksRes.data || []) as Subtask[]) {
+  for (const sub of (subtasksRes.data || []) as Omit<Subtask, 'attachments'>[]) {
     const list = subtasksByTask.get(sub.task_id) || [];
-    list.push(sub);
+    list.push({
+      ...sub,
+      attachments: attachmentsBySubtask.get(sub.id) || [],
+    });
     subtasksByTask.set(sub.task_id, list);
   }
 
@@ -208,5 +232,57 @@ export async function updateSubtaskStatus(
 export async function deleteSubtask(subtaskId: string): Promise<void> {
   const client = requireClient();
   const { error } = await client.from('subtasks').delete().eq('id', subtaskId);
+  if (error) throw new Error(error.message);
+}
+
+export async function uploadSubtaskAttachment(payload: {
+  taskId: string;
+  subtaskId: string;
+  file: File;
+  uploadedBy: string;
+}): Promise<void> {
+  const client = requireClient();
+  const safeName = payload.file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const filePath = `${payload.taskId}/${payload.subtaskId}/${Date.now()}-${safeName}`;
+
+  const { error: uploadError } = await client.storage
+    .from('subtask-files')
+    .upload(filePath, payload.file, {
+      cacheControl: '3600',
+      upsert: false,
+    });
+
+  if (uploadError) throw new Error(uploadError.message);
+
+  const { data: urlData } = client.storage
+    .from('subtask-files')
+    .getPublicUrl(filePath);
+
+  const { error: dbError } = await client.from('subtask_attachments').insert({
+    subtask_id: payload.subtaskId,
+    file_name: payload.file.name,
+    file_path: filePath,
+    file_url: urlData.publicUrl,
+    file_type: payload.file.type || '',
+    file_size: payload.file.size,
+    uploaded_by: payload.uploadedBy,
+  });
+
+  if (dbError) throw new Error(dbError.message);
+}
+
+export async function deleteSubtaskAttachment(
+  attachmentId: string,
+  filePath: string
+): Promise<void> {
+  const client = requireClient();
+
+  await client.storage.from('subtask-files').remove([filePath]);
+
+  const { error } = await client
+    .from('subtask_attachments')
+    .delete()
+    .eq('id', attachmentId);
+
   if (error) throw new Error(error.message);
 }

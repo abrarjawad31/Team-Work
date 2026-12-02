@@ -14,6 +14,18 @@ export interface Profile {
   created_at: string;
 }
 
+export interface SubtaskAttachment {
+  id: string;
+  subtask_id: string;
+  file_name: string;
+  file_path: string;
+  file_url: string;
+  file_type: string;
+  file_size: number;
+  uploaded_by: string | null;
+  created_at: string;
+}
+
 export interface Subtask {
   id: string;
   task_id: string;
@@ -24,6 +36,7 @@ export interface Subtask {
   created_at: string;
   updated_at: string;
   completed_at: string | null;
+  attachments: SubtaskAttachment[];
 }
 
 export interface ProjectTask {

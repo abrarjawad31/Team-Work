@@ -62,6 +62,19 @@ CREATE TABLE IF NOT EXISTS public.subtasks (
   completed_at TIMESTAMPTZ NULL
 );
 
+-- 5. Subtask Attachments table (documents, images, PDFs, Word files)
+CREATE TABLE IF NOT EXISTS public.subtask_attachments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  subtask_id UUID NOT NULL REFERENCES public.subtasks(id) ON DELETE CASCADE,
+  file_name TEXT NOT NULL,
+  file_path TEXT NOT NULL,
+  file_url TEXT NOT NULL,
+  file_type TEXT DEFAULT '',
+  file_size BIGINT DEFAULT 0,
+  uploaded_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- Keep updated_at fresh automatically
 CREATE OR REPLACE FUNCTION public.set_updated_at()
 RETURNS TRIGGER AS $$
@@ -87,12 +100,14 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.profiles TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.tasks TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.task_assignees TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.subtasks TO authenticated;
+GRANT SELECT, INSERT, DELETE ON public.subtask_attachments TO authenticated;
 
 -- Enable Row Level Security (RLS)
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tasks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.task_assignees ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.subtasks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.subtask_attachments ENABLE ROW LEVEL SECURITY;
 
 -- Policies: All authenticated employees can view everyone's work and collaborate
 DROP POLICY IF EXISTS "Authenticated users can view all profiles" ON public.profiles;
@@ -202,3 +217,52 @@ CREATE POLICY "Assigned employee can delete own subtasks"
   ON public.subtasks FOR DELETE
   TO authenticated
   USING (auth.uid() = assigned_to OR auth.uid() = created_by);
+
+-- Subtask attachments policies
+DROP POLICY IF EXISTS "Authenticated users can view subtask attachments" ON public.subtask_attachments;
+CREATE POLICY "Authenticated users can view subtask attachments"
+  ON public.subtask_attachments FOR SELECT
+  TO authenticated
+  USING (true);
+
+DROP POLICY IF EXISTS "Subtask owner can add attachments" ON public.subtask_attachments;
+CREATE POLICY "Subtask owner can add attachments"
+  ON public.subtask_attachments FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    auth.uid() = uploaded_by
+    AND EXISTS (
+      SELECT 1 FROM public.subtasks s
+      WHERE s.id = subtask_attachments.subtask_id
+        AND (s.assigned_to = auth.uid() OR s.created_by = auth.uid())
+    )
+  );
+
+DROP POLICY IF EXISTS "Uploader can delete own attachments" ON public.subtask_attachments;
+CREATE POLICY "Uploader can delete own attachments"
+  ON public.subtask_attachments FOR DELETE
+  TO authenticated
+  USING (auth.uid() = uploaded_by);
+
+-- Storage bucket for subtask files (images, PDFs, Word docs, etc.)
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('subtask-files', 'subtask-files', true)
+ON CONFLICT (id) DO NOTHING;
+
+DROP POLICY IF EXISTS "Authenticated users can view subtask files" ON storage.objects;
+CREATE POLICY "Authenticated users can view subtask files"
+  ON storage.objects FOR SELECT
+  TO authenticated
+  USING (bucket_id = 'subtask-files');
+
+DROP POLICY IF EXISTS "Authenticated users can upload subtask files" ON storage.objects;
+CREATE POLICY "Authenticated users can upload subtask files"
+  ON storage.objects FOR INSERT
+  TO authenticated
+  WITH CHECK (bucket_id = 'subtask-files');
+
+DROP POLICY IF EXISTS "Users can delete own subtask files" ON storage.objects;
+CREATE POLICY "Users can delete own subtask files"
+  ON storage.objects FOR DELETE
+  TO authenticated
+  USING (bucket_id = 'subtask-files' AND owner = auth.uid());

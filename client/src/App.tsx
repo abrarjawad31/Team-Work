@@ -7,10 +7,12 @@ import {
   createSubtask,
   deleteProjectTask,
   deleteSubtask,
+  deleteSubtaskAttachment,
   fetchDashboardData,
   removeAssigneeFromTask,
   updateProjectStatus,
   updateSubtaskStatus,
+  uploadSubtaskAttachment,
 } from './api';
 import { supabase } from './lib/supabase';
 import type {
@@ -383,6 +385,21 @@ export function App() {
                   await deleteSubtask(subtaskId);
                   await loadData();
                   showToast('Subtask deleted');
+                }}
+                onUploadAttachment={async (taskId, subtaskId, file) => {
+                  await uploadSubtaskAttachment({
+                    taskId,
+                    subtaskId,
+                    file,
+                    uploadedBy: session.user.id,
+                  });
+                  await loadData();
+                  showToast('File attached');
+                }}
+                onDeleteAttachment={async (attachmentId, filePath) => {
+                  await deleteSubtaskAttachment(attachmentId, filePath);
+                  await loadData();
+                  showToast('Attachment removed');
                 }}
               />
             ))}
